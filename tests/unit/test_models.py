@@ -1,6 +1,6 @@
-import pytest
+import pytest # type: ignore
 
-from reporadar.models import Repository
+from reporadar.models import Repository # pyright: ignore[reportMissingImports]
 
 
 def test_repository_model():
