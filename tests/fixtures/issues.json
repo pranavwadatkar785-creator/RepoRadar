@@ -1,0 +1,93 @@
+{
+    "url": "https://api.github.com/repos/python/cpython/issues/164542",
+    "repository_url": "https://api.github.com/repos/python/cpython",
+    "labels_url": "https://api.github.com/repos/python/cpython/issues/164542/labels{/name}",
+    "comments_url": "https://api.github.com/repos/python/cpython/issues/164542/comments",
+    "events_url": "https://api.github.com/repos/python/cpython/issues/164542/events",
+    "html_url": "https://github.com/python/cpython/issues/164542",
+    "id": 7266650570,
+    "node_id": "I_kwDOBN0Z8c8AAAABsSBJyg",
+    "number": 164542,
+    "title": "test_zstd fails with libzstd 1.4.x: 4-byte trailing junk reports truncated stream instead of \"Unknown frame descriptor\"",
+    "user": {
+        "login": "sendaoYan",
+        "id": 24123821,
+        "node_id": "MDQ6VXNlcjI0MTIzODIx",
+        "avatar_url": "https://avatars.githubusercontent.com/u/24123821?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/sendaoYan",
+        "html_url": "https://github.com/sendaoYan",
+        "followers_url": "https://api.github.com/users/sendaoYan/followers",
+        "following_url": "https://api.github.com/users/sendaoYan/following{/other_user}",
+        "gists_url": "https://api.github.com/users/sendaoYan/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/sendaoYan/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/sendaoYan/subscriptions",
+        "organizations_url": "https://api.github.com/users/sendaoYan/orgs",
+        "repos_url": "https://api.github.com/users/sendaoYan/repos",
+        "events_url": "https://api.github.com/users/sendaoYan/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/sendaoYan/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+    },
+    "labels": [
+        {
+            "id": 536871770,
+            "node_id": "MDU6TGFiZWw1MzY4NzE3NzA=",
+            "url": "https://api.github.com/repos/python/cpython/labels/type-bug",
+            "name": "type-bug",
+            "color": "e99695",
+            "default": false,
+            "description": "An unexpected behavior, bug, or error",
+            "archived_at": null,
+            "archived_by": null
+        }
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [],
+    "milestone": null,
+    "comments": 0,
+    "created_at": "2026-12-25T08:08:03Z",
+    "updated_at": "2026-12-25T08:18:33Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "CONTRIBUTOR",
+    "issue_field_values": [],
+    "type": null,
+    "status": {
+        "id": 2,
+        "name": "Backlog",
+        "category": "backlog"
+    },
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+        "total": 0,
+        "completed": 0,
+        "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+        "blocked_by": 0,
+        "total_blocked_by": 0,
+        "blocking": 0,
+        "total_blocking": 0
+    },
+    "body": "### Bug report\n\n## Summary\n\n`Lib/test/test_zstd.py::FunctionsTestCase::test_decompress_multi_frames` asserts:\n\n```python\nwith self.assertRaisesRegex(ZstdError, \"Unknown frame descriptor\"):\n    decompress(dat + b\"junk\")\n```\n\nWith **libzstd 1.4.x** (e.g. 1.4.8 on Ubuntu 22.04), this raises a different\n`ZstdError`:\n\n```\nCompressed data ended before the end-of-stream marker was reached\n```\n\nThe test is written against newer libzstd behaviour, while `configure` accepts\n`libzstd >= 1.4.5`.\n\n## Root cause\n\n`b\"junk\"` is 4 bytes, the length of the zstd magic number.  Older libzstd only\nreports an unknown frame descriptor once a complete minimal frame header\n(4-byte magic + 1-byte header descriptor = 5 bytes) is available.  It consumes\nthe 4 bytes as an incomplete next-frame header and returns \"needs more input\";\nwhen the input is exhausted without `eof`, CPython's `_decompress_all` raises\nits generic truncated-stream error:\n\n```\nCompressed data ended before the end-of-stream marker was reached\n```\n\nProbe with libzstd 1.4.8 on a multi-frame stream `dat`:\n\n| trailing junk | result |\n|---|---|\n| 1, 3, 4 bytes (incl. `b\"junk\"`) | `Compressed data ended before the end-of-stream marker was reached` |\n| 5, 8, 9 bytes (`b\"aaaaa\"`, `b\"junk\" * 2`, `b\"aaaaaaaaa\"`) | `Unknown frame descriptor` |\n\n## Reproduction\n\nBuild CPython main with system libzstd 1.4.x (e.g. Ubuntu 22.04\n`libzstd-dev` 1.4.8), then:\n\n```\n./python -m test test_zstd\n```\n\nResult: 124 tests, 1 failure (`test_decompress_multi_frames`).  The same failure\nis present on unpatched main.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-164544\n<!-- /gh-linked-prs -->\n",
+    "closed_by": null,
+    "reactions": {
+        "url": "https://api.github.com/repos/python/cpython/issues/164542/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/python/cpython/issues/164542/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+}

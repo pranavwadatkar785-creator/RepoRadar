@@ -19,15 +19,45 @@ class Repository:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Repository":
         return cls(
-            id = data["id"],
-            name = data["name"],
-            full_name = data["full_name"],
-            description = data["description"],
-            html_url = data["html_url"],
-            stargazers_count = data["stargazers_count"],
-            forks_count = data["forks_count"],
-            language = data["language"],
-            private = data["private"],
-            default_branch = data["default_branch"]
+            id=data["id"],
+            name=data["name"],
+            full_name=data["full_name"],
+            description=data["description"],
+            html_url=data["html_url"],
+            stargazers_count=data["stargazers_count"],
+            forks_count=data["forks_count"],
+            language=data["language"],
+            private=data["private"],
+            default_branch=data["default_branch"]
+        )
 
+
+@dataclass
+class Issue:
+    id: int
+    number: int
+    title: str
+    body: str | None
+    state: str
+    html_url: str
+    comments: int
+    created_at: str
+    updated_at: str
+    author: str
+    labels: list[str]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Issue":
+        return cls(
+            id=data["id"],
+            number=data["number"],
+            title=data["title"],
+            body=data["body"],
+            state=data["state"],
+            html_url=data["html_url"],
+            comments=data["comments"],
+            created_at=data["created_at"],
+            updated_at=data["updated_at"],
+            author=data["user"]["login"],
+            labels=[label["name"] for label in data["labels"]]
         )

@@ -1,19 +1,14 @@
+import json
+
 import httpx
 
-try:
-    response = httpx.get(
-        "https://api.github.com/repos/python/hehe",
-        timeout=10.0,
-    )
-    response.raise_for_status()
-except httpx.HTTPStatusError as exc:
-    print(type(exc).__name__)
-    print(exc.response.status_code)
-    print(exc.request.url)
-    print(exc.response.text)
+response = httpx.get(
+    "https://api.github.com/repos/python/cpython",
+    timeout=10.0,
+)
+response.raise_for_status()
 
-# response.raise_for_status()
-# data = response.json()
-# print(data['name'])
-# print(data['stargazers_count'])
-# print(response.headers['content-type'])
+data = response.json()
+
+with open("tests/fixtures/repository.json", "w", encoding="utf-8") as file:
+    json.dump(data, file, indent=4)
