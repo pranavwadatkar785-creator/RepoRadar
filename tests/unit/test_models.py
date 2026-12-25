@@ -1,6 +1,8 @@
+import asyncio
 import json
 from pathlib import Path
 
+from reporadar.client import GitHubClient
 from reporadar.models import Issue, Repository  # pyright: ignore[reportMissingImports]
 
 # def test_repository_model():
@@ -72,3 +74,13 @@ def test_issue_from_dict():
     assert issue.number == data['number']
     assert issue.author == data['user']['login']
     assert issue.labels == [label["name"] for label in data["labels"]]
+
+
+async def main():
+    async with GitHubClient() as client:
+        print("Client created:", client._client.is_closed)
+
+    print("Client closed:", client._client.is_closed)
+
+
+asyncio.run(main())
