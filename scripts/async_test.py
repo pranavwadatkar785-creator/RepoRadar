@@ -9,7 +9,7 @@ async def main():
         issues = await client.get_issues("python", "cpython")
 
 
-        print('----------------------') #Necessary 
+        print('----------------------') #Necessary
         print("Repo Name:",repository.name)
         print("Stars:",repository.stargazers_count)
 

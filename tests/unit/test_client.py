@@ -11,13 +11,11 @@ from reporadar.models import Issue, Repository
 
 @respx.mock
 async def test_get_repository():
-    
     #load fixture data
     fixture_path = Path(__file__).parents[1] / "fixtures" / "repository.json"
     with fixture_path.open(encoding="utf-8") as file:
-        data = json.load(file) 
+        data = json.load(file)
         
-
     route = respx.get(  #Register mocked Get route
             'https://api.github.com/repos/python/cpython'
         )
