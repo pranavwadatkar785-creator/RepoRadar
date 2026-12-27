@@ -1,12 +1,13 @@
-import asyncio
 import json
 from pathlib import Path
+
 import pytest
 
 from reporadar.client import GitHubClient
-from reporadar.models import Issue, Repository  # pyright: ignore[reportMissingImports]
+from reporadar.models import Issue, Repository
 
-def test_repository_model():
+
+def test_repository_model():  
     repository = Repository(
         id=123456,
         name="cpython",
@@ -24,7 +25,7 @@ def test_repository_model():
     assert repository.description is None
     assert repository.stargazers_count == 70000
 
-data = data = {
+data = {
     "id": 123456,
     "name": "cpython",
     "full_name": "python/cpython",
@@ -56,7 +57,6 @@ in_data = data.copy()
 in_data.pop("name")
 
 def test_repository_missing_value():
-
     with pytest.raises(KeyError) as excinfo:
         Repository.from_dict(in_data)
     assert "name" in str(excinfo.value)
@@ -76,12 +76,10 @@ def test_issue_from_dict():
     assert issue.author == data['user']['login']
     assert issue.labels == [label["name"] for label in data["labels"]]
 
-
-async def main():
+''' tesing on actual GitHub API to check if the client is working properly 
+and closing the connection after use'''
+async def main(): 
     async with GitHubClient() as client:
         print("Client created:", client._client.is_closed)
 
     print("Client closed:", client._client.is_closed)
-
-
-asyncio.run(main())

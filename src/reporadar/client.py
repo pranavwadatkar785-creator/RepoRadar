@@ -49,8 +49,5 @@ class GitHubClient:
         actual_issues = [Issue.from_dict(issue) for issue in issues 
                          if "pull_request" not in issue]
         
-        print("Actual issues:", len(actual_issues))
-        for issue in actual_issues:
-            print(issue.number, issue.title)
         return actual_issues
 
