@@ -11,35 +11,33 @@ from reporadar.models import Issue, Repository
 
 @respx.mock
 async def test_get_repository():
-    #load fixture data
+    # load fixture data
     fixture_path = Path(__file__).parents[1] / "fixtures" / "repository.json"
     with fixture_path.open(encoding="utf-8") as file:
         data = json.load(file)
-        
-    route = respx.get(  #Register mocked Get route
-            'https://api.github.com/repos/python/cpython'
-        )
 
-    route.mock(  #configure fake HTTP response
-            return_value=httpx.Response(
-                200,
-                json=data
-            )
-        )
-    
+    route = respx.get(  # Register mocked Get route
+        "https://api.github.com/repos/python/cpython"
+    )
+
+    route.mock(  # configure fake HTTP response
+        return_value=httpx.Response(200, json=data)
+    )
+
     async with GitHubClient() as client:
-        repository = await client.get_repository('python','cpython')
+        repository = await client.get_repository("python", "cpython")
 
         assert route.called
-        assert isinstance(repository,Repository)
-        assert repository.name == 'cpython'
-        assert repository.full_name == 'python/cpython'
+        assert isinstance(repository, Repository)
+        assert repository.name == "cpython"
+        assert repository.full_name == "python/cpython"
+
 
 @respx.mock
 async def test_get_issues():
-    #load fixture data
+    # load fixture data
     fixture_path = Path(__file__).parents[1] / "fixtures" / "issues.json"
-    with fixture_path.open(encoding='utf-8') as file:
+    with fixture_path.open(encoding="utf-8") as file:
         data = json.load(file)
 
     pull_request = data.copy()
@@ -48,19 +46,16 @@ async def test_get_issues():
     second_issue["id"] = data["id"] + 1
     second_issue["number"] = data["number"] + 1
 
-    route = respx.get( #Register mocked Get route
-        'https://api.github.com/repos/python/cpython/issues'
+    route = respx.get(  # Register mocked Get route
+        "https://api.github.com/repos/python/cpython/issues"
     )
 
-    route.mock( #configure fake HTTP response
-        return_value=httpx.Response(
-            200,
-            json=[data, pull_request, second_issue]
-        )
+    route.mock(  # configure fake HTTP response
+        return_value=httpx.Response(200, json=[data, pull_request, second_issue])
     )
 
     async with GitHubClient() as client:
-        issues = await client.get_issues('python', 'cpython')
+        issues = await client.get_issues("python", "cpython")
 
         assert route.called
         assert isinstance(issues, list)
@@ -69,11 +64,10 @@ async def test_get_issues():
         assert issues[0].number == data["number"]
         assert issues[1].number == second_issue["number"]
 
+
 @respx.mock
 async def test_get_repository_not_found():
-    route = respx.get(
-        "https://api.github.com/repos/python/nonexistent"
-    )
+    route = respx.get("https://api.github.com/repos/python/nonexistent")
     route.mock(
         return_value=httpx.Response(
             404,
@@ -88,11 +82,10 @@ async def test_get_repository_not_found():
     assert route.called
     assert excinfo.value.response.status_code == 404
 
+
 @respx.mock
 async def test_get_issues_http_error():
-    route = respx.get(
-        "https://api.github.com/repos/python/cpython/issues"
-    )
+    route = respx.get("https://api.github.com/repos/python/cpython/issues")
     route.mock(
         return_value=httpx.Response(
             500,
@@ -106,3 +99,69 @@ async def test_get_issues_http_error():
 
     assert route.called
     assert excinfo.value.response.status_code == 500
+
+
+@respx.mock
+async def test_get_issues_pagination():
+    fixture_path = Path(__file__).parents[1] / "fixtures" / "issues.json"
+
+    with fixture_path.open(encoding="utf-8") as file:
+        data = json.load(file)
+
+    # Prepare page 1
+    issue_1 = data.copy()
+    issue_2 = data.copy()
+    issue_2["id"] += 1
+    issue_2["number"] += 1
+
+    pull_request = data.copy()
+    pull_request["id"] += 2
+    pull_request["pull_request"] = {"url": "https://api.github.com/example"}
+
+    # Prepare page 2
+    issue_3 = data.copy()
+    issue_3["id"] += 3
+    issue_3["number"] += 3
+
+    issue_4 = data.copy()
+    issue_4["id"] += 4
+    issue_4["number"] += 4
+
+    next_url = (
+        "https://api.github.com/repositories/81598961/issues"
+        "?state=open&per_page=10&after=test-cursor&page=2"
+    )
+
+    # Mock first page
+    first_page = respx.get("https://api.github.com/repos/python/cpython/issues")
+    first_page.mock(
+        return_value=httpx.Response(
+            200,
+            json=[issue_1, issue_2, pull_request],
+            headers={"Link": f'<{next_url}>; rel="next"'},
+        )
+    )
+
+    # Mock second page
+    second_page = respx.get(next_url)
+    second_page.mock(
+        return_value=httpx.Response(
+            200,
+            json=[issue_3, issue_4],
+        )
+    )
+
+    async with GitHubClient() as client:
+        issues = await client.get_issues("python", "cpython")
+
+    assert first_page.called
+    assert second_page.called
+    assert first_page.call_count == 1
+    assert second_page.call_count == 1
+    assert len(issues) == 4
+    assert [issue.number for issue in issues] == [
+        issue_1["number"],
+        issue_2["number"],
+        issue_3["number"],
+        issue_4["number"],
+    ]
