@@ -1,12 +1,12 @@
+import asyncio
 import re
 import time
 from types import TracebackType
 
 import httpx
-import asyncio
 
-from reporadar.models import Issue, Repository
 from reporadar.exceptions import RateLimitExceeded
+from reporadar.models import Issue, Repository
 
 
 class GitHubClient:
@@ -112,6 +112,6 @@ def get_retry_delay(response: httpx.Response) -> float | None:
         return None
 
     try:
-        return max(0.0,float(reset_timestamp) - time.time())
+        return max(0.0, float(reset_timestamp) - time.time())
     except ValueError:
         return None

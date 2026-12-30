@@ -1,12 +1,16 @@
 import json
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 import respx
 
-from unittest.mock import AsyncMock,patch
-from reporadar.client import GitHubClient,is_rate_limited,get_retry_delay,get_next_url
+from reporadar.client import (
+    GitHubClient,
+    get_retry_delay,
+    is_rate_limited,
+)
 from reporadar.models import Issue, Repository
 
 
@@ -167,15 +171,6 @@ async def test_get_issues_pagination():
         issue_4["number"],
     ]
 
-@respx.mock
-async def test_is_rate_limited():
-    response = httpx.Response(
-        403,
-        headers={"X-RateLimit-Remaining": "1"}
-    )
-
-    assert is_rate_limited(response) is False
-
 @pytest.mark.parametrize(
     ("status_code", "remaining", "expected"),
     [
@@ -202,35 +197,6 @@ def test_get_retry_delay():
     )
 
     with patch("reporadar.client.time.time", return_value=1000):
-        assert get_retry_delay(response) == 100
-
-@pytest.mark.parametrize(
-    ("status_code", "remaining", "expected"),
-    [
-        (403, "0", True),
-        (403, "100", False),
-        (403, None, False),
-        (200, "0", False),
-        (429, "0", False),
-    ],
-)
-def test_is_rate_limited(status_code, remaining, expected):
-    headers = {}
-
-    if remaining is not None:
-        headers["X-RateLimit-Remaining"] = remaining
-
-    response = httpx.Response(status_code, headers=headers)
-
-    assert is_rate_limited(response) is expected
-
-def test_get_retry_delay():
-    response = httpx.Response(
-        403,
-        headers={"X-RateLimit-Reset": "1100"},
-    )
-
-    with patch("reporadar.client.time.time", return_value=1000,) as mocked_time:
         assert get_retry_delay(response) == 100
 
 @pytest.mark.parametrize(
