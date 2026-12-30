@@ -1,18 +1,24 @@
 import re
+import time
 from types import TracebackType
 
 import httpx
+import asyncio
 
 from reporadar.models import Issue, Repository
+from reporadar.exceptions import RateLimitExceeded
 
 
 class GitHubClient:
-    def __init__(self, timeout: float = 10.0) -> None:  # create a http client
+    def __init__(self,timeout: float = 10.0, max_rate_limit_wait: float = 60.0,
+                        max_retries: int = 2,) -> None:  # create a http client
         self._client = httpx.AsyncClient(
             base_url="https://api.github.com",
             timeout=timeout,
             headers={"Accept": "application/vnd.github+json"},
         )
+        self._max_rate_limit_wait = max_rate_limit_wait
+        self._max_retries = max_retries
 
     async def __aenter__(self) -> "GitHubClient":
         return self
@@ -25,10 +31,34 @@ class GitHubClient:
     ) -> None:
         await self._client.aclose()
 
-    async def get_repository(self, owner: str, name: str) -> "Repository":
-        response = await self._client.get(f"/repos/{owner}/{name}")
+    async def _request(self, url: str,
+                       params: dict[str, str | int] | None = None) -> httpx.Response:
+        for attempt in range(self._max_retries + 1):
+            response = await self._client.get(url, params=params)
 
-        response.raise_for_status()
+            if not is_rate_limited(response):
+                response.raise_for_status()
+                return response
+
+            retry_after = get_retry_delay(response)
+
+            if retry_after is None:
+                raise RateLimitExceeded(retry_after)
+
+            if retry_after > self._max_rate_limit_wait:
+                raise RateLimitExceeded(retry_after)
+
+            if attempt == self._max_retries:
+                raise RateLimitExceeded(retry_after)
+
+            await asyncio.sleep(retry_after)
+
+            params = None
+        raise RuntimeError("Unexpected request retry state")
+
+    async def get_repository(self, owner: str, name: str) -> "Repository":
+        response = await self._request(f"/repos/{owner}/{name}")
+
         data = response.json()
         return Repository.from_dict(data)
 
@@ -37,8 +67,7 @@ class GitHubClient:
         params: dict[str, str | int] | None = {"state": "open", "per_page": 10}
         all_issues: list[Issue] = []
         while url:
-            response = await self._client.get(url, params=params)
-            response.raise_for_status()
+            response = await self._request(url, params=params)
             issues = response.json()
             actual_issues = [
                 Issue.from_dict(issue)
@@ -62,3 +91,17 @@ def get_next_url(link_header: str | None) -> str | None:
         return match.group(1)
 
     return None
+
+def is_rate_limited(response: httpx.Response) -> bool:
+    remaining = response.headers.get("X-RateLimit-Remaining")
+    return response.status_code == 403 and remaining == "0"
+
+def get_retry_delay(response: httpx.Response) -> float | None:
+    reset_timestamp = response.headers.get("X-RateLimit-Reset")
+    if reset_timestamp is None:
+        return None
+
+    try:
+        return max(0.0,float(reset_timestamp) - time.time())
+    except ValueError:
+        return None

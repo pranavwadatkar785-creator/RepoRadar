@@ -5,7 +5,7 @@ import httpx
 import pytest
 import respx
 
-from reporadar.client import GitHubClient
+from reporadar.client import GitHubClient,is_rate_limited
 from reporadar.models import Issue, Repository
 
 
@@ -165,3 +165,12 @@ async def test_get_issues_pagination():
         issue_3["number"],
         issue_4["number"],
     ]
+
+@respx.mock
+async def test_is_rate_limited():
+    response = httpx.Response(
+        403,
+        headers={"X-RateLimit-Remaining": "1"}
+    )
+
+    assert is_rate_limited(response) is False
