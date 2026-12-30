@@ -1,11 +1,16 @@
 import json
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 import respx
 
-from reporadar.client import GitHubClient
+from reporadar.client import (
+    GitHubClient,
+    get_retry_delay,
+    is_rate_limited,
+)
 from reporadar.models import Issue, Repository
 
 
@@ -165,3 +170,83 @@ async def test_get_issues_pagination():
         issue_3["number"],
         issue_4["number"],
     ]
+
+@pytest.mark.parametrize(
+    ("status_code", "remaining", "expected"),
+    [
+        (403, "0", True),
+        (403, "100", False),
+        (403, None, False),
+        (200, "0", False),
+        (429, "0", False),
+    ],
+)
+def test_is_rate_limited(status_code, remaining, expected):
+    headers = {}
+    if remaining is not None:
+        headers["X-RateLimit-Remaining"] = remaining
+
+    response = httpx.Response(status_code, headers=headers)
+
+    assert is_rate_limited(response) is expected
+
+def test_get_retry_delay():
+    response = httpx.Response(
+        403,
+        headers={"X-RateLimit-Reset": "1100"},
+    )
+
+    with patch("reporadar.client.time.time", return_value=1000):
+        assert get_retry_delay(response) == 100
+
+@pytest.mark.parametrize(
+    "reset_value",
+    [None, "invalid"],
+)
+def test_get_retry_delay_unavailable(reset_value):
+    headers = {}
+
+    if reset_value is not None:
+        headers["X-RateLimit-Reset"] = reset_value
+
+    response = httpx.Response(403, headers=headers)
+
+    assert get_retry_delay(response) is None
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_request_retries_after_rate_limit():
+
+    route = respx.get(
+        "https://api.github.com/repos/python/cpython/issues"
+    ).mock(
+        side_effect=[
+            httpx.Response(
+                403,
+                headers={
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": "1100",
+                },
+            ),
+            httpx.Response(200, json=[]),
+        ]
+    )
+
+    with patch(
+        "reporadar.client.time.time",
+        return_value=1000,
+    ), patch(
+        "reporadar.client.asyncio.sleep",
+        new_callable=AsyncMock,
+    ) as mocked_sleep:
+
+        async with GitHubClient(max_rate_limit_wait=120) as client:
+            response = await client._request(
+                "/repos/python/cpython/issues",
+                params={"state": "open", "per_page": 10},
+            )
+
+    assert response.status_code == 200
+    assert route.call_count == 2
+    mocked_sleep.assert_awaited_once_with(100)
