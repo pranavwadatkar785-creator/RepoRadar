@@ -10,15 +10,26 @@ from reporadar.exceptions import RateLimitExceeded
 
 
 class GitHubClient:
-    def __init__(self,timeout: float = 10.0, max_rate_limit_wait: float = 60.0,
-                        max_retries: int = 2,) -> None:  # create a http client
-        self._client = httpx.AsyncClient(
-            base_url="https://api.github.com",
-            timeout=timeout,
-            headers={"Accept": "application/vnd.github+json"},
-        )
-        self._max_rate_limit_wait = max_rate_limit_wait
-        self._max_retries = max_retries
+    def __init__(
+            self,
+            timeout: float = 10.0,
+            max_rate_limit_wait: float = 60.0,
+            max_retries: int = 2,
+        ) -> None:
+            if max_rate_limit_wait < 0:
+                raise ValueError("max_rate_limit_wait cannot be negative")
+
+            if max_retries < 0:
+                raise ValueError("max_retries cannot be negative")
+
+            self._client = httpx.AsyncClient(
+                base_url="https://api.github.com",
+                timeout=timeout,
+                headers={"Accept": "application/vnd.github+json"},
+            )
+
+            self._max_rate_limit_wait = max_rate_limit_wait
+            self._max_retries = max_retries
 
     async def __aenter__(self) -> "GitHubClient":
         return self
@@ -53,7 +64,6 @@ class GitHubClient:
 
             await asyncio.sleep(retry_after)
 
-            params = None
         raise RuntimeError("Unexpected request retry state")
 
     async def get_repository(self, owner: str, name: str) -> "Repository":

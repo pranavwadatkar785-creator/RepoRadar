@@ -1,6 +1,6 @@
 import httpx
 class RateLimitExceeded(Exception):
-    def __init__(self, retry_after: int) -> None:
+    def __init__(self, retry_after: float | None) -> None:
         self.retry_after = retry_after
         message = (
             f"GitHub API rate limit exceeded. Retry after {retry_after:.1f} seconds."
