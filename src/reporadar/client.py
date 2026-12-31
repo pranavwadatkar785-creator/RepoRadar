@@ -1,4 +1,5 @@
 import asyncio
+import os
 import re
 import time
 from types import TracebackType
@@ -11,25 +12,42 @@ from reporadar.models import Issue, Repository
 
 class GitHubClient:
     def __init__(
-            self,
-            timeout: float = 10.0,
-            max_rate_limit_wait: float = 60.0,
-            max_retries: int = 2,
-        ) -> None:
-            if max_rate_limit_wait < 0:
-                raise ValueError("max_rate_limit_wait cannot be negative")
+        self,
+        timeout: float = 10.0,
+        max_rate_limit_wait: float = 60.0,
+        max_retries: int = 2,
+        github_token: str | None = None,
+    ) -> None:
+        if max_rate_limit_wait < 0:
+            raise ValueError("max_rate_limit_wait cannot be negative")
 
-            if max_retries < 0:
-                raise ValueError("max_retries cannot be negative")
+        if max_retries < 0:
+            raise ValueError("max_retries cannot be negative")
 
-            self._client = httpx.AsyncClient(
-                base_url="https://api.github.com",
-                timeout=timeout,
-                headers={"Accept": "application/vnd.github+json"},
-            )
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
 
-            self._max_rate_limit_wait = max_rate_limit_wait
-            self._max_retries = max_retries
+        if github_token is not None and not github_token.strip():
+            raise ValueError("github_token cannot be empty")
+
+        if github_token is None:
+            github_token = os.getenv("GITHUB_TOKEN")
+
+        headers = {
+            "Accept": "application/vnd.github+json",
+        }
+
+        if github_token:
+            headers["Authorization"] = f"Bearer {github_token}"
+
+        self._client = httpx.AsyncClient(
+            base_url="https://api.github.com",
+            timeout=timeout,
+            headers=headers,
+        )
+
+        self._max_rate_limit_wait = max_rate_limit_wait
+        self._max_retries = max_retries
 
     async def __aenter__(self) -> "GitHubClient":
         return self
@@ -42,8 +60,9 @@ class GitHubClient:
     ) -> None:
         await self._client.aclose()
 
-    async def _request(self, url: str,
-                       params: dict[str, str | int] | None = None) -> httpx.Response:
+    async def _request(
+        self, url: str, params: dict[str, str | int] | None = None
+    ) -> httpx.Response:
         for attempt in range(self._max_retries + 1):
             response = await self._client.get(url, params=params)
 
@@ -102,9 +121,11 @@ def get_next_url(link_header: str | None) -> str | None:
 
     return None
 
+
 def is_rate_limited(response: httpx.Response) -> bool:
     remaining = response.headers.get("X-RateLimit-Remaining")
     return response.status_code == 403 and remaining == "0"
+
 
 def get_retry_delay(response: httpx.Response) -> float | None:
     reset_timestamp = response.headers.get("X-RateLimit-Reset")
