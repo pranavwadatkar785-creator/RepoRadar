@@ -31,6 +31,23 @@ class Repository:
             default_branch=data["default_branch"]
         )
 
+@dataclass
+class RepositorySearchResult:
+    """Represent the result of repository search result."""
+
+    repositories: list[Repository]
+    total_count: int
+    incomplete_result: bool
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> RepositorySearchResult:
+        return cls(
+            repositories=[
+                Repository.from_dict(item) for item in data["items"]
+            ],
+            total_count = data["total_count"],
+            incomplete_result = data["incomplete_results"],
+        )
 
 @dataclass
 class Issue:

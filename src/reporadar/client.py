@@ -7,7 +7,7 @@ from types import TracebackType
 import httpx
 
 from reporadar.exceptions import RateLimitExceeded
-from reporadar.models import Issue, Repository
+from reporadar.models import Issue, Repository, RepositorySearchResult
 
 
 class GitHubClient:
@@ -91,6 +91,28 @@ class GitHubClient:
         data = response.json()
         return Repository.from_dict(data)
 
+    async def search_repositories(
+            self,
+            query: str,
+            sort: str = "stars",
+            order: str = "desc",
+            per_page: int = 30,
+    ) -> RepositorySearchResult:
+        params = {
+            "q":query,
+            "sort": sort,
+            "order": order,
+            "per_page": per_page,
+            "page": 1,
+        }
+
+        response = await self._request(
+            "/search/repositories",
+            params=params,
+        )
+
+        return RepositorySearchResult.from_dict(response.json())
+
     async def get_issues(self, owner: str, name: str) -> list[Issue]:
         url: str | None = f"/repos/{owner}/{name}/issues"
         params: dict[str, str | int] | None = {"state": "open", "per_page": 10}
@@ -107,7 +129,6 @@ class GitHubClient:
             url = get_next_url(response.headers.get("Link"))
             params = None
         return all_issues
-
 
 def get_next_url(link_header: str | None) -> str | None:
     if not link_header:
