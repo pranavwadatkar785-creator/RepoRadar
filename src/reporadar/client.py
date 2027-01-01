@@ -97,21 +97,89 @@ class GitHubClient:
             sort: str = "stars",
             order: str = "desc",
             per_page: int = 30,
+            max_pages: int | None = None,
     ) -> RepositorySearchResult:
-        params = {
-            "q":query,
-            "sort": sort,
-            "order": order,
-            "per_page": per_page,
-            "page": 1,
-        }
+        if not 1 <= per_page <= 100:
+            raise ValueError("per_page must be between 1 and 100")
 
+        if max_pages is not None and max_pages < 1:
+            raise ValueError("max_pages must be at least 1")
+        
+        params = {
+                    "q":query,
+                    "sort": sort,
+                    "order": order,
+                    "per_page": per_page,
+                    "page": 1,
+        }
         response = await self._request(
-            "/search/repositories",
-            params=params,
+                        "/search/repositories",
+                        params=params,
         )
 
-        return RepositorySearchResult.from_dict(response.json())
+        data = response.json()
+        items = data["items"]
+
+        total_count = data["total_count"]
+        incomplete_results = data["incomplete_results"]
+        
+        available_results = min(total_count, 1000)
+
+        required_pages = (
+            available_results + per_page - 1
+        ) // per_page
+        pages_to_fetch = (
+            required_pages
+            if max_pages is None
+            else min(max_pages, required_pages)
+        )
+
+        repositories = [
+            Repository.from_dict(item)
+            for item in items
+        ]
+
+        if len(items) < per_page:
+            return RepositorySearchResult(
+                repositories=repositories,
+                total_count=total_count,
+                incomplete_results=incomplete_results,
+            )
+
+        for page in range(2, pages_to_fetch + 1):
+            params = {
+                "q": query,
+                "sort": sort,
+                "order": order,
+                "per_page": per_page,
+                "page": page,
+            }
+
+            response = await self._request(
+                "/search/repositories",
+                params=params,
+            )
+
+            data = response.json()
+            items = data["items"]
+
+            incomplete_results = (
+                incomplete_results or data["incomplete_results"]
+            )
+
+            repositories.extend(
+                Repository.from_dict(item)
+                for item in items
+            )
+
+            if len(items) < per_page:
+                break
+
+        return RepositorySearchResult(
+            repositories=repositories,
+            total_count=total_count,
+            incomplete_results=incomplete_results,
+        )
 
     async def get_issues(self, owner: str, name: str) -> list[Issue]:
         url: str | None = f"/repos/{owner}/{name}/issues"

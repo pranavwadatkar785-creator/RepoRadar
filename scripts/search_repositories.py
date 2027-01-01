@@ -1,5 +1,6 @@
 import asyncio
 
+from pathlib import Path
 from reporadar.client import GitHubClient
 
 
@@ -9,11 +10,9 @@ async def main() -> None:
             query="language:Python stars:>1000 topic:machine-learning",
             sort="stars",
             order="desc",
-            per_page=10,
+            per_page=100,
+            max_pages=None,
         )
-
-        print(f"Total matching repositories: {result.total_count}")
-        print(f"Incomplete result: {result.incomplete_result}")
         print("=" * 50)
         
         for i, repo in enumerate(result.repositories, start=1):
@@ -23,6 +22,9 @@ async def main() -> None:
             print(f"Language: {repo.language}")
             print(f"URL: {repo.html_url}")
             print("-" * 50)
+
+        print(f"Total matching repositories: {result.total_count}")
+        print(f"Incomplete result: {result.incomplete_results}")
 
 if __name__ == "__main__":
     asyncio.run(main())

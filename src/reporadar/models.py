@@ -37,7 +37,7 @@ class RepositorySearchResult:
 
     repositories: list[Repository]
     total_count: int
-    incomplete_result: bool
+    incomplete_results: bool
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RepositorySearchResult:
@@ -46,7 +46,7 @@ class RepositorySearchResult:
                 Repository.from_dict(item) for item in data["items"]
             ],
             total_count = data["total_count"],
-            incomplete_result = data["incomplete_results"],
+            incomplete_results = data["incomplete_results"],
         )
 
 @dataclass
