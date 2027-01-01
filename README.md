@@ -292,7 +292,7 @@ The current test suite contains 19 passing tests covering models, API requests, 
 - [x] Filter pull requests from issue results.
 - [x] Pagination.
 - [x] Primary rate-limit handling.
-- [ ] Search repositories.
+- [x] Search repositories.
 - [ ] Dedicated pull-request retrieval.
 - [ ] Additional API filters.
 
