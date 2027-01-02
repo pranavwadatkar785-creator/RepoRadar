@@ -19,6 +19,7 @@ def test_repository_model():
         language="Python",
         private=False,
         default_branch="main",
+        archived=False
     )
 
     assert repository.name == "cpython"
@@ -36,6 +37,7 @@ data = {
     "language": "Python",
     "private": False,
     "default_branch": "main",
+    "archived": False,
 }
 
 def test_repository_from_dict():
