@@ -15,6 +15,7 @@ class Repository:
     language: str | None
     private: bool
     default_branch: str
+    archived: bool
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Repository":
@@ -28,7 +29,8 @@ class Repository:
             forks_count=data["forks_count"],
             language=data["language"],
             private=data["private"],
-            default_branch=data["default_branch"]
+            default_branch=data["default_branch"],
+            archived=data["archived"]
         )
 
 @dataclass
@@ -40,7 +42,7 @@ class RepositorySearchResult:
     incomplete_results: bool
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> RepositorySearchResult:
+    def from_dict(cls, data: dict[str, Any]) -> "RepositorySearchResult":
         return cls(
             repositories=[
                 Repository.from_dict(item) for item in data["items"]

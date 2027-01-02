@@ -7,6 +7,7 @@ from types import TracebackType
 import httpx
 
 from reporadar.exceptions import RateLimitExceeded
+from reporadar.filters import RepositoryFilters, filter_repositories
 from reporadar.models import Issue, Repository, RepositorySearchResult
 
 
@@ -98,6 +99,7 @@ class GitHubClient:
             order: str = "desc",
             per_page: int = 30,
             max_pages: int | None = None,
+            filters: RepositoryFilters | None = None,
     ) -> RepositorySearchResult:
         if not 1 <= per_page <= 100:
             raise ValueError("per_page must be between 1 and 100")
@@ -105,7 +107,7 @@ class GitHubClient:
         if max_pages is not None and max_pages < 1:
             raise ValueError("max_pages must be at least 1")
         
-        params = {
+        params: dict[str, str | int] = {
                     "q":query,
                     "sort": sort,
                     "order": order,
@@ -140,6 +142,8 @@ class GitHubClient:
         ]
 
         if len(items) < per_page:
+            if filters is not None:
+                repositories = filter_repositories(repositories, filters)
             return RepositorySearchResult(
                 repositories=repositories,
                 total_count=total_count,
@@ -175,6 +179,8 @@ class GitHubClient:
             if len(items) < per_page:
                 break
 
+        if filters is not None:
+           repositories = filter_repositories(repositories, filters)
         return RepositorySearchResult(
             repositories=repositories,
             total_count=total_count,
